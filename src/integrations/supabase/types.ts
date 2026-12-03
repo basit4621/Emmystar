@@ -83,25 +83,34 @@ export type Database = {
       settings: {
         Row: {
           currency_symbol: string
+          facebook_url: string | null
           id: number
+          instagram_url: string | null
           store_name: string
           tagline: string
+          tiktok_url: string | null
           updated_at: string
           whatsapp_number: string
         }
         Insert: {
           currency_symbol?: string
+          facebook_url?: string | null
           id?: number
+          instagram_url?: string | null
           store_name?: string
           tagline?: string
+          tiktok_url?: string | null
           updated_at?: string
           whatsapp_number?: string
         }
         Update: {
           currency_symbol?: string
+          facebook_url?: string | null
           id?: number
+          instagram_url?: string | null
           store_name?: string
           tagline?: string
+          tiktok_url?: string | null
           updated_at?: string
           whatsapp_number?: string
         }

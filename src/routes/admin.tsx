@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,11 +12,16 @@ import {
   LEGACY_WHATSAPP_PLACEHOLDER,
   formatPrice,
   getProductImage,
+  isValidSocialUrl,
+  normalizeCurrencySymbol,
   ordersQuery,
+  parseProductImages,
   productsQuery,
+  serializeProductImages,
   settingsQuery,
   type OrderStatus,
   type Product,
+  type SocialPlatform,
   type Settings,
   type StoreOrder,
 } from "@/lib/store";
@@ -24,10 +29,16 @@ import {
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Admin — Emmy Star" },
-      { name: "description", content: "Private admin area for managing Emmy Star products and store settings." },
-      { property: "og:title", content: "Admin — Emmy Star" },
-      { property: "og:description", content: "Private admin area for the Emmy Star store owner." },
+      { title: "EmmyStar Gadgets" },
+      {
+        name: "description",
+        content: "Private admin area for managing EmmyStar Gadgets products and store settings.",
+      },
+      { property: "og:title", content: "EmmyStar Gadgets" },
+      {
+        property: "og:description",
+        content: "Private admin area for the EmmyStar Gadgets store owner.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -50,11 +61,7 @@ function Admin() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setAccess(
-        next?.user.app_metadata["role"] === "owner"
-          ? "owner"
-          : next
-            ? "not-owner"
-            : "anonymous",
+        next?.user.app_metadata["role"] === "owner" ? "owner" : next ? "not-owner" : "anonymous",
       );
     });
     supabase.auth.getSession().then(({ data: current }) => {
@@ -97,7 +104,11 @@ function AccessDenied() {
         >
           Sign out
         </button>
-        <Link to="/" search={{ category: undefined }} className="ml-3 text-sm text-muted-foreground">
+        <Link
+          to="/"
+          search={{ category: undefined }}
+          className="ml-3 text-sm text-muted-foreground"
+        >
           Back to shop
         </Link>
       </div>
@@ -108,6 +119,7 @@ function AccessDenied() {
 function LoginCard() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creatingAccount, setCreatingAccount] = useState(false);
 
@@ -126,10 +138,13 @@ function LoginCard() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-lg border border-border bg-card p-6">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm rounded-lg border border-border bg-card p-6"
+      >
         <div className="flex items-center gap-2">
           <StarLogo className="h-6 w-6 text-accent" />
-          <span className="font-display text-lg font-bold">Emmy Star admin</span>
+          <span className="font-display text-lg font-bold">EmmyStar Gadgets admin</span>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           {creatingAccount ? "Create your store account." : "Store owner sign in."}
@@ -150,15 +165,30 @@ function LoginCard() {
         <label className="mt-4 block text-sm font-medium" htmlFor="admin-password">
           Password
         </label>
-        <input
-          id="admin-password"
-          type="password"
-          required
-          minLength={6}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-        />
+        <div className="relative mt-1">
+          <input
+            id="admin-password"
+            type={showPassword ? "text" : "password"}
+            required
+            minLength={6}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="w-full rounded-lg border border-border bg-card px-3 py-2 pr-11 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-offset-2"
+          >
+            {showPassword ? (
+              <EyeOff className="size-4" aria-hidden="true" />
+            ) : (
+              <Eye className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
         <button
           type="submit"
@@ -183,7 +213,11 @@ function LoginCard() {
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
           Store accounts are managed securely through Supabase Auth.
         </p>
-        <Link to="/" search={{ category: undefined }} className="mt-4 block text-center text-sm text-muted-foreground">
+        <Link
+          to="/"
+          search={{ category: undefined }}
+          className="mt-4 block text-center text-sm text-muted-foreground"
+        >
           Back to shop
         </Link>
       </form>
@@ -197,8 +231,8 @@ function Dashboard() {
   const settings = useQuery(settingsQuery);
   const [tab, setTab] = useState<"products" | "orders" | "settings">("products");
   const [form, setForm] = useState({ ...EMPTY_FORM });
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [customCategory, setCustomCategory] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -206,33 +240,46 @@ function Dashboard() {
     new Set([...CATEGORIES, ...(products.data ?? []).map((product) => product.category)]),
   );
 
-  async function uploadPhoto(): Promise<string | null> {
-    if (!file) return form.image_url || null;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Photo must be 5MB or smaller");
-      return null;
+  async function uploadPhotos(): Promise<string | null> {
+    const existingImages = parseProductImages(form.image_url);
+
+    if (files.length === 0) {
+      return existingImages.length ? serializeProductImages(existingImages) : null;
     }
-    const path = `${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "-")}`;
-    const { error } = await supabase.storage.from("product-images").upload(path, file);
-    if (error) {
-      toast.error(error.message);
-      return null;
+
+    const uploadedUrls: string[] = [];
+    for (const file of files) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Each photo must be 5MB or smaller");
+        return null;
+      }
+
+      const path = `${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "-")}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, file);
+      if (error) {
+        toast.error(error.message);
+        return null;
+      }
+
+      const { data, error: signError } = await supabase.storage
+        .from("product-images")
+        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      if (signError || !data) {
+        toast.error(signError?.message ?? "Could not link one of the photos");
+        return null;
+      }
+
+      uploadedUrls.push(data.signedUrl);
     }
-    const { data, error: signError } = await supabase.storage
-      .from("product-images")
-      .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-    if (signError || !data) {
-      toast.error(signError?.message ?? "Could not link the photo");
-      return null;
-    }
-    return data.signedUrl;
+
+    return serializeProductImages(uploadedUrls);
   }
 
   async function saveProduct(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
-    const imageUrl = await uploadPhoto();
-    if (file && !imageUrl) {
+    const imageUrl = await uploadPhotos();
+    if (files.length > 0 && !imageUrl) {
       setSaving(false);
       return;
     }
@@ -257,8 +304,8 @@ function Dashboard() {
     }
     toast.success(form.id ? "Product updated" : "Product added");
     setForm({ ...EMPTY_FORM });
-    setFile(null);
-    setPreview(null);
+    setFiles([]);
+    setPreviews([]);
     queryClient.invalidateQueries({ queryKey: ["products"] });
   }
 
@@ -279,8 +326,12 @@ function Dashboard() {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-4 py-4 sm:gap-4">
           <StarLogo className="h-5 w-5 text-accent" />
-          <span className="font-display text-base font-bold">Emmy Star admin</span>
-          <Link to="/" search={{ category: undefined }} className="ml-auto text-sm text-muted-foreground">
+          <span className="font-display text-base font-bold">EmmyStar Gadgets admin</span>
+          <Link
+            to="/"
+            search={{ category: undefined }}
+            className="ml-auto text-sm text-muted-foreground"
+          >
             View shop
           </Link>
           <button
@@ -318,6 +369,20 @@ function Dashboard() {
                 Products
               </h2>
               {products.isLoading && <Skeleton className="m-4 h-40" />}
+              {products.isError && (
+                <div className="m-4 rounded-md border border-destructive/50 p-4" role="alert">
+                  <p className="text-sm text-destructive">
+                    Could not load products: {products.error.message}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void products.refetch()}
+                    className="mt-3 rounded-md border border-border px-3 py-2 text-sm font-medium"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               <ul>
                 {(products.data ?? []).map((product) => (
                   <li
@@ -351,8 +416,8 @@ function Dashboard() {
                             description: product.description,
                             image_url: product.image_url ?? "",
                           });
-                          setPreview(getProductImage(product).src);
-                          setFile(null);
+                          setPreviews(parseProductImages(product.image_url));
+                          setFiles([]);
                         }}
                         className="rounded-lg border border-border px-3 py-2 text-sm sm:py-1.5 sm:text-xs"
                       >
@@ -375,31 +440,44 @@ function Dashboard() {
               </ul>
             </section>
 
-            <form onSubmit={saveProduct} className="h-fit rounded-lg border border-border bg-card p-4">
+            <form
+              onSubmit={saveProduct}
+              className="h-fit rounded-lg border border-border bg-card p-4"
+            >
               <h2 className="font-display text-base font-semibold">
                 {form.id ? "Edit product" : "Add product"}
               </h2>
 
               <label className="mt-4 block text-sm font-medium" htmlFor="photo">
-                Photo (png, jpg, webp — max 5MB)
+                Photos (png, jpg, webp — max 5MB each)
               </label>
               <input
                 id="photo"
                 type="file"
+                multiple
                 accept="image/png,image/jpeg,image/webp"
                 onChange={(event) => {
-                  const selected = event.target.files?.[0] ?? null;
-                  setFile(selected);
-                  setPreview(selected ? URL.createObjectURL(selected) : form.image_url || null);
+                  const selected = Array.from(event.target.files ?? []);
+                  setFiles(selected);
+                  setPreviews(
+                    selected.length > 0
+                      ? selected.map((file) => URL.createObjectURL(file))
+                      : parseProductImages(form.image_url),
+                  );
                 }}
                 className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
               />
-              {preview && (
-                <img
-                  src={preview}
-                  alt="Selected product preview"
-                  className="mt-3 h-32 w-32 rounded-md border border-border object-cover"
-                />
+              {previews.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {previews.map((preview, index) => (
+                    <img
+                      key={`${preview}-${index}`}
+                      src={preview}
+                      alt={`Selected product preview ${index + 1}`}
+                      className="h-20 w-20 rounded-md border border-border object-cover"
+                    />
+                  ))}
+                </div>
               )}
 
               <Field
@@ -483,8 +561,8 @@ function Dashboard() {
                   type="button"
                   onClick={() => {
                     setForm({ ...EMPTY_FORM });
-                    setPreview(null);
-                    setFile(null);
+                    setPreviews([]);
+                    setFiles([]);
                   }}
                   className="mt-2 w-full rounded-lg border border-border px-4 py-2 text-sm"
                 >
@@ -506,6 +584,7 @@ function Dashboard() {
 function OrdersPanel() {
   const queryClient = useQueryClient();
   const orders = useQuery(ordersQuery);
+  const [customerSearch, setCustomerSearch] = useState("");
   const updateStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
       const { error } = await supabase.from("orders").update({ status }).eq("id", id);
@@ -517,23 +596,12 @@ function OrdersPanel() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
-  const deleteOrder = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("orders").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Order deleted");
-      queryClient.invalidateQueries({ queryKey: ordersQuery.queryKey });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
   if (orders.isLoading) return <Skeleton className="h-48 w-full rounded-lg" />;
   if (orders.isError) {
     return (
       <p className="rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
-        Could not load orders. If you just added this feature, apply the order-history database migration in Lovable Cloud first.
+        Could not load orders. If you just added this feature, apply the order-history database
+        migration in Lovable Cloud first.
       </p>
     );
   }
@@ -549,22 +617,61 @@ function OrdersPanel() {
     );
   }
 
+  const searchTerm = customerSearch.trim().toLowerCase();
+  const matchingOrders = orders.data.filter((order) =>
+    order.customer_name.toLowerCase().includes(searchTerm),
+  );
+
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-base font-semibold">Orders ({orders.data.length})</h2>
-      {orders.data.map((order) => (
-        <OrderRow
-          key={order.id}
-          order={order}
-          saving={updateStatus.isPending || deleteOrder.isPending}
-          onStatusChange={(status) => updateStatus.mutate({ id: order.id, status })}
-          onDelete={() => {
-            if (confirm(`Delete this order from ${order.customer_name}? This cannot be undone.`)) {
-              deleteOrder.mutate(order.id);
-            }
-          }}
-        />
-      ))}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="font-display text-base font-semibold">
+          Orders ({matchingOrders.length}
+          {searchTerm ? ` of ${orders.data.length}` : ""})
+        </h2>
+        <div className="relative w-full sm:max-w-sm">
+          <label className="sr-only" htmlFor="order-customer-search">
+            Search orders by customer name
+          </label>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            id="order-customer-search"
+            type="search"
+            value={customerSearch}
+            onChange={(event) => setCustomerSearch(event.target.value)}
+            placeholder="Search customer name"
+            className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-10 text-sm"
+          />
+          {customerSearch && (
+            <button
+              type="button"
+              onClick={() => setCustomerSearch("")}
+              aria-label="Clear customer search"
+              title="Clear search"
+              className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      {matchingOrders.length === 0 ? (
+        <p className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+          No orders found for that customer name.
+        </p>
+      ) : (
+        matchingOrders.map((order) => (
+          <OrderRow
+            key={order.id}
+            order={order}
+            saving={updateStatus.isPending}
+            onStatusChange={(status) => updateStatus.mutate({ id: order.id, status })}
+          />
+        ))
+      )}
     </section>
   );
 }
@@ -573,12 +680,10 @@ function OrderRow({
   order,
   saving,
   onStatusChange,
-  onDelete,
 }: {
   order: StoreOrder;
   saving: boolean;
   onStatusChange: (status: OrderStatus) => void;
-  onDelete: () => void;
 }) {
   const phone = order.customer_phone.replace(/\D/g, "");
   const date = new Date(order.created_at).toLocaleString("en-NG", {
@@ -598,7 +703,8 @@ function OrderRow({
           <ul className="mt-3 space-y-1 text-sm">
             {order.items.map((item) => (
               <li key={`${order.id}-${item.product_id}`} className="break-words">
-                {item.name} × {item.quantity} · {formatPrice(item.unit_price * item.quantity, order.currency_symbol)}
+                {item.name} × {item.quantity} ·{" "}
+                {formatPrice(item.unit_price * item.quantity, order.currency_symbol)}
               </li>
             ))}
           </ul>
@@ -608,7 +714,9 @@ function OrderRow({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
-          <label className="sr-only" htmlFor={`order-status-${order.id}`}>Order status</label>
+          <label className="sr-only" htmlFor={`order-status-${order.id}`}>
+            Order status
+          </label>
           <select
             id={`order-status-${order.id}`}
             value={order.status}
@@ -630,15 +738,6 @@ function OrderRow({
             <ExternalLink className="size-4" aria-hidden="true" />
             Message customer
           </a>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onDelete}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-destructive px-3 py-2 text-sm font-medium text-destructive disabled:opacity-50"
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-            Delete order
-          </button>
         </div>
       </div>
     </article>
@@ -700,6 +799,19 @@ function SettingsForm({ settings }: { settings: Settings | undefined }) {
       return;
     }
 
+    const socialLinks: [SocialPlatform, string][] = [
+      ["facebook", form.facebook_url ?? ""],
+      ["instagram", form.instagram_url ?? ""],
+      ["tiktok", form.tiktok_url ?? ""],
+    ];
+    const invalidSocialLink = socialLinks.find(
+      ([platform, url]) => !isValidSocialUrl(url, platform),
+    );
+    if (invalidSocialLink) {
+      toast.error(`Enter a valid HTTPS ${invalidSocialLink[0]} page link`);
+      return;
+    }
+
     setSaving(true);
     const { error } = await supabase
       .from("settings")
@@ -707,7 +819,10 @@ function SettingsForm({ settings }: { settings: Settings | undefined }) {
         store_name: form.store_name,
         tagline: form.tagline,
         whatsapp_number: whatsappNumber,
-        currency_symbol: form.currency_symbol,
+        currency_symbol: normalizeCurrencySymbol(form.currency_symbol),
+        facebook_url: form.facebook_url?.trim() || null,
+        instagram_url: form.instagram_url?.trim() || null,
+        tiktok_url: form.tiktok_url?.trim() || null,
       })
       .eq("id", 1);
     setSaving(false);
@@ -740,10 +855,28 @@ function SettingsForm({ settings }: { settings: Settings | undefined }) {
         required
       />
       <Field
-        label="Currency symbol"
+        label="Currency symbol (use ₦ for Naira)"
         value={form.currency_symbol}
         onChange={(value) => setForm({ ...form, currency_symbol: value })}
         required
+      />
+      <Field
+        label="Facebook page link"
+        value={form.facebook_url ?? ""}
+        onChange={(value) => setForm({ ...form, facebook_url: value })}
+        type="url"
+      />
+      <Field
+        label="Instagram page link"
+        value={form.instagram_url ?? ""}
+        onChange={(value) => setForm({ ...form, instagram_url: value })}
+        type="url"
+      />
+      <Field
+        label="TikTok page link"
+        value={form.tiktok_url ?? ""}
+        onChange={(value) => setForm({ ...form, tiktok_url: value })}
+        type="url"
       />
       <button
         type="submit"

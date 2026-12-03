@@ -81,11 +81,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Emmy Star — Verified iPhones, Samsung & Laptops" },
+      { title: "EmmyStar Gadgets" },
       {
         name: "description",
         content:
-          "Emmy Star sells tested and verified iPhones, Samsung phones, laptops and accessories in Nigeria. Order on WhatsApp.",
+          "EmmyStar Gadgets sells tested and verified iPhones, Samsung phones, laptops and accessories in Nigeria. Order on WhatsApp.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

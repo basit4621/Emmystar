@@ -54,7 +54,12 @@ export function CartDrawer({ settings }: { settings: Settings }) {
       }
 
       setWhatsAppUrl(waLink);
-      toast.success("Order saved. Continue to WhatsApp to confirm it with the store.");
+      clear();
+      setCustomerName("");
+      setCustomerPhone("");
+      setOpen(false);
+      window.open(waLink, "_blank", "noopener,noreferrer");
+      toast.success("Order saved and sent to WhatsApp.");
     } catch {
       toast.error("Could not save your order. Check your connection and try again.");
     } finally {
@@ -159,61 +164,39 @@ export function CartDrawer({ settings }: { settings: Settings }) {
             <span className="text-sm text-muted-foreground">Total</span>
             <span className="font-display text-xl font-bold">{formatPrice(total, symbol)}</span>
           </div>
-          {whatsAppUrl ? (
-            <div>
-              <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-                Order saved. Continue to WhatsApp to confirm it with the store.
-              </p>
-              <a
-                href={whatsAppUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => {
-                  clear();
-                  setWhatsAppUrl(null);
-                  setCustomerName("");
-                  setCustomerPhone("");
-                }}
-                className="block rounded-lg bg-success px-4 py-3 text-center text-sm font-semibold text-success-foreground"
-              >
-                Continue to WhatsApp
-              </a>
-            </div>
-          ) : (
-            <form onSubmit={submitOrder} className="space-y-3">
-              <label className="sr-only" htmlFor="order-customer-name">Your name</label>
-              <input
-                id="order-customer-name"
-                autoComplete="name"
-                required
-                maxLength={120}
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-                placeholder="Your name"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-              />
-              <label className="sr-only" htmlFor="order-customer-phone">Phone number</label>
-              <input
-                id="order-customer-phone"
-                type="tel"
-                autoComplete="tel"
-                required
-                minLength={7}
-                maxLength={30}
-                value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
-                placeholder="Phone number"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={items.length === 0 || saving}
-                className="block w-full rounded-lg bg-success px-4 py-3 text-center text-sm font-semibold text-success-foreground disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saving ? "Saving order…" : "Save order and continue"}
-              </button>
-            </form>
-          )}
+          <form onSubmit={submitOrder} className="space-y-3">
+            <label className="sr-only" htmlFor="order-customer-name">Your name</label>
+            <input
+              id="order-customer-name"
+              autoComplete="name"
+              required
+              maxLength={120}
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              placeholder="Your name"
+              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <label className="sr-only" htmlFor="order-customer-phone">Phone number</label>
+            <input
+              id="order-customer-phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              minLength={7}
+              maxLength={30}
+              value={customerPhone}
+              onChange={(event) => setCustomerPhone(event.target.value)}
+              placeholder="Phone number"
+              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={items.length === 0 || saving}
+              className="block w-full rounded-lg bg-success px-4 py-3 text-center text-sm font-semibold text-success-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Saving order…" : "Save order and WhatsApp"}
+            </button>
+          </form>
         </footer>
       </aside>
     </>

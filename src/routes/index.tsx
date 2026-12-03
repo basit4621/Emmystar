@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ProductCard } from "@/components/store/ProductCard";
 import { SiteChrome } from "@/components/store/SiteChrome";
+import { TradeInDialog } from "@/components/store/TradeInDialog";
 import {
   Carousel,
   CarouselContent,
@@ -27,16 +28,16 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Emmy Star — Buy verified iPhones, Samsung & laptops in Nigeria" },
+      { title: "EmmyStar Gadgets" },
       {
         name: "description",
         content:
-          "Browse tested iPhones, Samsung phones, laptops and accessories at Emmy Star. Add to your order list and confirm on WhatsApp.",
+          "Browse tested iPhones, Samsung phones, laptops and accessories at EmmyStar Gadgets. Add to your order list and confirm on WhatsApp.",
       },
-      { property: "og:title", content: "Emmy Star — Buy gadgets with confidence" },
+      { property: "og:title", content: "EmmyStar Gadgets" },
       {
         property: "og:description",
-        content: "Every iPhone, Samsung and laptop at Emmy Star is tested and verified before sale.",
+        content: "Every iPhone, Samsung and laptop at EmmyStar Gadgets is tested and verified before sale.",
       },
     ],
   }),
@@ -188,6 +189,13 @@ function Home() {
                         >
                           Browse the shop
                         </a>
+                        <TradeInDialog
+                          settings={storeSettings}
+                          products={products.data ?? []}
+                          triggerClassName="inline-flex items-center rounded-md border border-primary-foreground/70 px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/10"
+                        >
+                          Swap your phone
+                        </TradeInDialog>
                       </div>
                     </div>
                   </article>
@@ -276,9 +284,29 @@ function Home() {
               </div>
             ))}
 
+          {products.isError && (
+            <div className="col-span-full rounded-lg border border-border bg-card px-4 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Products could not be loaded. Please try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => void products.refetch()}
+                className="mt-3 rounded-md border border-border px-3 py-2 text-sm font-medium"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {products.data &&
             visible.map((product) => (
-              <ProductCard key={product.id} product={product} symbol={symbol} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                products={products.data ?? []}
+                settings={storeSettings}
+              />
             ))}
         </div>
 

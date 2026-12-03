@@ -1,12 +1,22 @@
-DROP POLICY "Owner can insert products" ON public.products;
-DROP POLICY "Owner can update products" ON public.products;
-DROP POLICY "Owner can delete products" ON public.products;
-DROP POLICY "Owner can insert settings" ON public.settings;
-DROP POLICY "Owner can update settings" ON public.settings;
-DROP POLICY "Owner can read product images" ON storage.objects;
-DROP POLICY "Owner can upload product images" ON storage.objects;
-DROP POLICY "Owner can update product images" ON storage.objects;
-DROP POLICY "Owner can delete product images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner can insert products" ON public.products;
+DROP POLICY IF EXISTS "Owner can update products" ON public.products;
+DROP POLICY IF EXISTS "Owner can delete products" ON public.products;
+DROP POLICY IF EXISTS "Owner can insert settings" ON public.settings;
+DROP POLICY IF EXISTS "Owner can update settings" ON public.settings;
+DROP POLICY IF EXISTS "Owner can read product images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner can upload product images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner can update product images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner can delete product images" ON storage.objects;
+
+DROP POLICY IF EXISTS "Store owner can insert products" ON public.products;
+DROP POLICY IF EXISTS "Store owner can update products" ON public.products;
+DROP POLICY IF EXISTS "Store owner can delete products" ON public.products;
+DROP POLICY IF EXISTS "Store owner can insert settings" ON public.settings;
+DROP POLICY IF EXISTS "Store owner can update settings" ON public.settings;
+DROP POLICY IF EXISTS "Store owner can read product images" ON storage.objects;
+DROP POLICY IF EXISTS "Store owner can upload product images" ON storage.objects;
+DROP POLICY IF EXISTS "Store owner can update product images" ON storage.objects;
+DROP POLICY IF EXISTS "Store owner can delete product images" ON storage.objects;
 
 UPDATE public.products
 SET image_url = NULL

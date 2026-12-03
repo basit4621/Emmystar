@@ -15,13 +15,53 @@ export type Product = {
   created_at: string;
 };
 
+const PRODUCT_IMAGE_SEPARATOR = "||";
+
+export function parseProductImages(value: string | null): string[] {
+  if (!value) return [];
+  return value
+    .split(PRODUCT_IMAGE_SEPARATOR)
+    .map((imageUrl) => imageUrl.trim())
+    .filter(Boolean);
+}
+
+export function serializeProductImages(value: string[]): string | null {
+  const cleaned = value.map((imageUrl) => imageUrl.trim()).filter(Boolean);
+  return cleaned.length ? cleaned.join(PRODUCT_IMAGE_SEPARATOR) : null;
+}
+
 export type Settings = {
   id: number;
   store_name: string;
   tagline: string;
   whatsapp_number: string;
   currency_symbol: string;
+  facebook_url: string | null;
+  instagram_url: string | null;
+  tiktok_url: string | null;
 };
+
+export type SocialPlatform = "facebook" | "instagram" | "tiktok";
+
+const SOCIAL_DOMAINS: Record<SocialPlatform, string> = {
+  facebook: "facebook.com",
+  instagram: "instagram.com",
+  tiktok: "tiktok.com",
+};
+
+export function isValidSocialUrl(value: string, platform: SocialPlatform) {
+  if (!value.trim()) return true;
+
+  try {
+    const url = new URL(value.trim());
+    const domain = SOCIAL_DOMAINS[platform];
+    return (
+      url.protocol === "https:" && (url.hostname === domain || url.hostname.endsWith(`.${domain}`))
+    );
+  } catch {
+    return false;
+  }
+}
 
 export type OrderStatus = "new" | "contacted" | "completed" | "cancelled";
 
@@ -54,7 +94,7 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
 };
 
 export function getProductImage(product: Pick<Product, "image_url" | "category">) {
-  const imageUrl = product.image_url;
+  const imageUrl = parseProductImages(product.image_url)[0];
   if (imageUrl && !imageUrl.startsWith("/__l5e/assets-v1/")) {
     return { src: imageUrl, isFallback: false };
   }
@@ -65,10 +105,30 @@ export function getProductImage(product: Pick<Product, "image_url" | "category">
   };
 }
 
+export function getProductImages(product: Pick<Product, "image_url" | "category">) {
+  const images = parseProductImages(product.image_url).filter(
+    (imageUrl) => imageUrl && !imageUrl.startsWith("/__l5e/assets-v1/"),
+  );
+
+  return images.length > 0
+    ? images
+    : [CATEGORY_FALLBACK_IMAGES[product.category] ?? categoryAccessoriesImage];
+}
+
 export const CATEGORIES = ["iPhones", "Samsung", "Laptops", "Accessories"];
 
+export function normalizeCurrencySymbol(symbol: string | null | undefined) {
+  const normalized = symbol?.trim();
+  if (!normalized) return "₦";
+
+  const lower = normalized.toLowerCase();
+  if (["₦", "ngn", "naira", "naria"].includes(lower)) return "₦";
+
+  return normalized;
+}
+
 export function formatPrice(value: number, symbol = "₦") {
-  return `${symbol}${value.toLocaleString("en-NG")}`;
+  return `${normalizeCurrencySymbol(symbol)}${value.toLocaleString("en-NG")}`;
 }
 
 export const productsQuery = {
@@ -86,16 +146,13 @@ export const productsQuery = {
 export const settingsQuery = {
   queryKey: ["settings"],
   queryFn: async (): Promise<Settings> => {
-    const { data, error } = await supabase
-      .from("settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle();
+    const { data, error } = await supabase.from("settings").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     if (data) {
       const settings = data as Settings;
       return {
         ...settings,
+        currency_symbol: normalizeCurrencySymbol(settings.currency_symbol),
         whatsapp_number:
           settings.whatsapp_number === LEGACY_WHATSAPP_PLACEHOLDER
             ? DEFAULT_WHATSAPP_NUMBER
@@ -104,11 +161,14 @@ export const settingsQuery = {
     }
 
     return {
-        id: 1,
-        store_name: "Emmy Star",
-        tagline: "Tested and verified gadgets",
-        whatsapp_number: DEFAULT_WHATSAPP_NUMBER,
-        currency_symbol: "₦",
+      id: 1,
+      store_name: "Emmy Star",
+      tagline: "Tested and verified gadgets",
+      whatsapp_number: DEFAULT_WHATSAPP_NUMBER,
+      currency_symbol: "₦",
+      facebook_url: null,
+      instagram_url: null,
+      tiktok_url: null,
     };
   },
 };

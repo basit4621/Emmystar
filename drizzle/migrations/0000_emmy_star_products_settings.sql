@@ -16,9 +16,9 @@ GRANT ALL ON public.products TO service_role;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Products are publicly readable" ON public.products FOR SELECT USING (true);
-CREATE POLICY "Owner can insert products" ON public.products FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "Owner can update products" ON public.products FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Owner can delete products" ON public.products FOR DELETE TO authenticated USING (true);
+CREATE POLICY "Store owner can insert products" ON public.products FOR INSERT TO authenticated WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner');
+CREATE POLICY "Store owner can update products" ON public.products FOR UPDATE TO authenticated USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner') WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner');
+CREATE POLICY "Store owner can delete products" ON public.products FOR DELETE TO authenticated USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner');
 
 CREATE TABLE public.settings (
   id integer PRIMARY KEY DEFAULT 1,
@@ -37,8 +37,8 @@ GRANT ALL ON public.settings TO service_role;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Settings are publicly readable" ON public.settings FOR SELECT USING (true);
-CREATE POLICY "Owner can insert settings" ON public.settings FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "Owner can update settings" ON public.settings FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Store owner can insert settings" ON public.settings FOR INSERT TO authenticated WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner');
+CREATE POLICY "Store owner can update settings" ON public.settings FOR UPDATE TO authenticated USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner') WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'owner');
 
 INSERT INTO public.settings (id) VALUES (1);
 
